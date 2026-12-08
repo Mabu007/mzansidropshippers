@@ -1,66 +1,92 @@
 # MzansiDropshippers
 
-A multi-supplier distribution platform for South African product businesses and independent online storefronts.
+A South African multi-supplier distribution platform with independently branded distributor storefronts.
 
-## Technology
+## Stack
 
-- Frontend: HTML, CSS and browser-native JavaScript (no framework or build step)
-- Backend: JavaScript on Vercel Node.js Functions
-- Routing: Vercel Routing Middleware (Node.js)
-- Authentication: Firebase Authentication
-- Database: Cloud Firestore
-- Product media: Cloudflare R2
-- Payments: PayFast (server-created checkout and verified ITN)
+- Static frontend: HTML, CSS and browser-native JavaScript
+- Backend: Node.js serverless functions on Vercel
+- Request routing: Vercel Node.js Routing Middleware
+- Authentication and database: Firebase Authentication + Cloud Firestore
+- Product images: Cloudflare R2
+- Payments: PayFast
 - Email: Resend
 
-There is no Next.js, TypeScript, Python runtime, or separately managed application server.
+No Next.js, TypeScript, Python runtime or separately managed app server.
 
 ## Local development
 
 1. Install Node.js 20 or newer.
 2. Run npm install.
-3. Copy .env.example to .env.local and fill in the server-side values.
-4. Fill public Firebase configuration in public/config.js.
+3. Copy .env.example to .env.local and configure server-side values.
+4. Put the Firebase Web App configuration in assets/js/config.js.
 5. Run npm run dev.
 
-The frontend is static HTML and JavaScript. Vercel serves the static files and runs the /api functions as managed Node.js serverless functions.
+Vercel serves the static HTML/CSS/JS and runs each /api endpoint as a managed Node.js function.
 
-## Firebase setup
+## Firebase
 
-Create a Firebase project, enable Email/Password Authentication, create a Firestore database, and deploy firestore.rules. Create a service account for server-side API access and place its JSON values in the Firebase Admin environment variables. Never commit service-account credentials.
+1. Create a Firebase project.
+2. Enable Email/Password in Authentication.
+3. Create a Cloud Firestore database.
+4. Deploy firestore.rules and firestore.indexes.json.
+5. Create a service account and put the complete JSON in FIREBASE_SERVICE_ACCOUNT_JSON as a Vercel environment variable.
+6. Copy the Web App config into assets/js/config.js. This browser config is public; do not put service-account credentials there.
+7. Restrict the Firebase API key to your domains and configure Firebase App Check before production launch.
 
-The Firebase browser configuration in public/config.js is public application configuration, not a service-account key. Restrict its API key to the production domains and enable Firebase App Check before production launch.
+### First administrator
 
-## Vercel setup
+Register your own account through the website as a distributor. In Firestore Console, change only your own users/{yourFirebaseUid} document's role field to admin. Do not expose any public admin-registration option. Once that is done, the admin-only approval API endpoints become available; an admin review UI is still required.
 
-Import this repository as a project. Configure the environment variables from .env.example. Add the platform root domain and wildcard subdomain to the Vercel project, then configure custom domains through Vercel's for-platforms domain workflow. Domain mapping in Firestore must be verified before a hostname serves a store.
+## Vercel
+
+Import the repository as a project and configure the environment variables in .env.example.
+
+Set:
+- PLATFORM_ROOT_DOMAIN to the root platform domain.
+- PUBLIC_APP_URL to the canonical HTTPS platform URL.
+- VERCEL_ACCESS_TOKEN to a token with permission to manage the project domains.
+- VERCEL_PROJECT_ID to the Vercel project id or name.
+- VERCEL_TEAM_ID only when the Vercel project belongs to a team.
+
+Attach the platform root domain and wildcard subdomain to the project. Store domains are attached individually by the domain API. Vercel handles certificate issuance and renewal once DNS and verification are correct.
 
 ## Cloudflare R2
 
-Create a private R2 bucket. Configure its S3-compatible endpoint, access key, secret, bucket name and public media base URL in Vercel. The API creates short-lived signed upload URLs; clients must never receive R2 credentials.
+Create a private R2 bucket. Add its account id, S3-compatible access key, secret and bucket name to Vercel. Configure R2_PUBLIC_BASE_URL to the public custom media hostname if you choose to expose product images publicly. The API creates a short-lived signed upload URL; the browser never receives R2 credentials.
 
 ## PayFast
 
-Start with a PayFast sandbox merchant account. Configure the sandbox merchant ID, merchant key and passphrase. Payment confirmation is only accepted through the server-side ITN endpoint after signature, merchant, amount, order and PayFast validation checks. A browser return URL never marks an order paid.
+Start with PayFast sandbox credentials. Set PAYFAST_SANDBOX=true, merchant id, merchant key and passphrase. The checkout endpoint recalculates product prices and commission snapshots from Firestore, creates an order, then returns a signed PayFast form. Only a valid server ITN can mark payment complete. Browser redirects do not confirm payment.
+
+The initial checkout supports one supplier per order. Delivery fees are currently zero and need to be configured before production transactions. PayFast sandbox and live ITN validation must be tested before real orders are accepted.
+
+## Resend
+
+Configure RESEND_API_KEY and a sender address from a domain verified with Resend. After a verified PayFast payment, the platform attempts to send an order receipt to the customer and new-order notification to the supplier. Email failures do not reverse a confirmed payment.
 
 ## Current implementation status
 
-This repository is the application foundation. It includes the public entry site, a tenant-aware storefront shell, account bootstrap, supplier catalogue API, store creation/resolution, secure media upload signing, and the first PayFast checkout/ITN path. Live payment processing, automated settlements, full domain lifecycle provisioning, and production launch checks must be completed and tested with real provider credentials before taking customer payments.
+Implemented foundations include:
+- Public platform marketing site and Firebase email/password account flow.
+- Supplier application bootstrap and admin approval APIs.
+- Distributor store creation, product selection and store publishing.
+- Shared store shell with platform-subdomain and verified custom-domain resolution.
+- Cloudflare R2 signed image upload URLs.
+- Guest checkout form, PayFast order creation and server-side ITN verification path.
+- Price/commission snapshots, stock decrement, supplier fulfilment creation and commission ledger entries.
+- Resend order email notifications.
 
-## Core data model
+Not yet complete or production-verified:
+- Admin and supplier fulfilment dashboards.
+- Full cart quantity editor, shipping rates, courier integrations and returns/refunds workflow.
+- Store branding editor and full theme controls.
+- Custom-domain workflow must be tested with the actual Vercel project token and registrar DNS.
+- PayFast sandbox/live validation, email deliverability, access-control tests and deployment smoke tests.
+- Automated payouts. Supplier/distributor settlements remain manual until marketplace payment and South African compliance arrangements are confirmed.
 
-- users
-- suppliers
-- distributors
-- stores
-- storeDomains
-- products
-- storeProducts
-- carts
-- orders
-- supplierFulfilments
-- payments
-- commissionLedger
-- auditLogs
+Do not accept customer payments until provider configuration, sandbox testing, seller-of-record/consumer terms, delivery rules, refund handling and tax treatment are reviewed.
 
-Orders retain supplier, distributor, store, and price snapshots. The first checkout slice deliberately restricts an order to one supplier while keeping line-level supplier attribution in the order schema.
+## Data model
+
+Core Firestore collections include users, supplierApplications, suppliers, stores, storeDomains, products, storeProducts, orders, payments, supplierFulfilments and commissionLedger. Each order retains store, distributor, supplier and price snapshots.
