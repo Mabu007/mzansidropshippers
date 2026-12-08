@@ -26,6 +26,63 @@ function fillDomainStores(){
  const current=stores.find(store=>store.customDomain);
  if(current){selectedDomain={storeId:current.id,hostname:current.customDomain};document.querySelector('#domain-status').textContent=current.customDomain+' · '+(current.domainStatus||'connected');document.querySelector('#remove-domain').disabled=false;document.querySelector('#verify-domain').disabled=current.domainStatus==='active';}
 }
+
+const nextFulfilmentStatuses={
+ awaiting_acceptance:['accepted','rejected'],
+ accepted:['processing'],
+ processing:['ready_for_dispatch'],
+ ready_for_dispatch:['dispatched'],
+ dispatched:['in_transit','delivered'],
+ in_transit:['delivered']
+};
+function addressText(address){
+ return [address.addressLine1,address.addressLine2,address.suburb,address.city,address.province,address.postalCode].filter(Boolean).join(', ');
+}
+async function loadSupplierOrders(){
+ const container=document.querySelector('#supplier-order-list');
+ if(!container)return;
+ try{
+  const result=await apiFetch('/api/fulfilment/mine');
+  container.replaceChildren();
+  if(!result.fulfilments.length){
+   const empty=document.createElement('p');empty.className='muted';empty.textContent='No paid orders require your fulfilment yet.';container.append(empty);return;
+  }
+  result.fulfilments.forEach(order=>{
+   const card=document.createElement('article');card.className='review-card';
+   const heading=document.createElement('strong');heading.textContent='Order '+order.orderId.slice(0,10).toUpperCase()+' · '+order.status.replaceAll('_',' ');
+   const customer=document.createElement('p');customer.textContent='Customer: '+order.customer.firstName+' '+order.customer.lastName+(order.customer.phone?' · '+order.customer.phone:'');
+   const address=document.createElement('p');address.textContent='Deliver to: '+addressText(order.deliveryAddress);
+   const items=document.createElement('p');items.textContent=(order.items||[]).map(item=>item.quantity+' × '+item.productName).join(' · ');
+   const actions=document.createElement('div');actions.className='fulfilment-actions';
+   const allowed=nextFulfilmentStatuses[order.status]||[];
+   if(allowed.length){
+    const select=document.createElement('select');select.setAttribute('aria-label','Next fulfilment status');
+    allowed.forEach(status=>{const option=document.createElement('option');option.value=status;option.textContent=status.replaceAll('_',' ');select.append(option);});
+    const tracking=document.createElement('input');tracking.placeholder='Tracking number (required at dispatch)';tracking.value=order.trackingNumber||'';
+    const trackingUrl=document.createElement('input');trackingUrl.placeholder='Tracking URL (optional)';trackingUrl.value=order.trackingUrl||'';
+    const update=document.createElement('button');update.className='button button-dark button-small';update.textContent='Update order';
+    update.addEventListener('click',async()=>{
+     update.disabled=true;
+     try{
+      await apiFetch('/api/fulfilment/update',{method:'POST',body:JSON.stringify({
+       fulfilmentId:order.id,status:select.value,trackingNumber:tracking.value,trackingUrl:trackingUrl.value
+      })});
+      showToast('Order updated to '+select.value.replaceAll('_',' ')+'.','success');
+      await loadSupplierOrders();
+     }catch(error){showToast(error.message,'error');update.disabled=false;}
+    });
+    actions.append(select,tracking,trackingUrl,update);
+   }else{
+    const done=document.createElement('span');done.className='muted';done.textContent=order.status==='rejected'?'Supplier declined this order. Contact platform support to resolve it.':'No further supplier action is available.';
+    actions.append(done);
+   }
+   card.append(heading,customer,address,items,actions);container.append(card);
+  });
+ }catch(error){
+  container.replaceChildren();const p=document.createElement('p');p.className='muted';p.textContent=error.message||'Unable to load supplier orders.';container.append(p);
+ }
+}
+
 async function load(user){
  try{
   const result=await apiFetch('/api/account/me');const profile=result.user;
@@ -35,6 +92,7 @@ async function load(user){
   document.querySelector('#store-section').hidden=profile.role!=='distributor'&&profile.role!=='admin';
   document.querySelector('#supplier-section').hidden=profile.role!=='supplier'&&profile.role!=='admin';
   document.querySelector('#admin-section').hidden=profile.role!=='admin';
+  if(profile.role==='supplier'||profile.role==='admin')await loadSupplierOrders();
   if(profile.role==='distributor'||profile.role==='admin'){
    const data=await apiFetch('/api/stores/mine');stores=data.stores||[];const list=document.querySelector('#store-list');list.replaceChildren();
    if(!stores.length){const p=document.createElement('p');p.className='muted';p.textContent='No store created yet. Create your first storefront below.';list.append(p);}
