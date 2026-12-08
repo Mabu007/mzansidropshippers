@@ -38,3 +38,6 @@ document.querySelector('#forgot-password').addEventListener('click', async event
 if (auth) onAuthStateChanged(auth, user => { const link = document.querySelector('#account-link'); if (link && user) { link.textContent = 'Dashboard'; link.href = '/dashboard.html'; } });
 document.querySelector('#mobile-menu')?.addEventListener('click', () => document.querySelector('#main-nav').classList.toggle('open'));
 document.querySelector('#year').textContent = new Date().getFullYear();
+
+const requestedAuth = new URLSearchParams(location.search).get('auth');
+if (requestedAuth === 'login') openAuth('login');

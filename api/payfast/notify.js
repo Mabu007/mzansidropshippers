@@ -2,6 +2,7 @@ import {createHash,timingSafeEqual} from 'node:crypto';
 import {resolve4} from 'node:dns/promises';
 import {db,FieldValue} from '../_lib/firebase-admin.js';
 import {send,methodNotAllowed} from '../_lib/http.js';
+import {sendOrderEmails} from '../_lib/email.js';
 function enc(v){return encodeURIComponent(String(v)).replace(/%20/g,'+').replace(/%[0-9a-f]{2}/gi,m=>m.toUpperCase());}
 function objectBody(body){if(typeof body==='string')return Object.fromEntries(new URLSearchParams(body));return body&&typeof body==='object'?body:{};}
 function validSignature(data){const parts=Object.entries(data).filter(([key])=>key!=='signature').map(([key,value])=>key+'='+enc(value));if(process.env.PAYFAST_PASSPHRASE)parts.push('passphrase='+enc(process.env.PAYFAST_PASSPHRASE));const expected=createHash('md5').update(parts.join('&')).digest('hex'),given=String(data.signature||'').toLowerCase();return /^[a-f0-9]{32}$/.test(given)&&timingSafeEqual(Buffer.from(expected),Buffer.from(given));}
@@ -26,6 +27,7 @@ export default async function handler(req,res){
    for(const item of order.items){const id=orderRef.id+'_'+item.productId;tx.set(db.collection('commissionLedger').doc(id),{orderId:orderRef.id,storeId:order.storeId,distributorUid:order.distributorUid,supplierId:item.supplierId,productId:item.productId,quantity:item.quantity,amount:Math.round(item.distributorUnitEarning*item.quantity*100)/100,currency:'ZAR',status:inventoryIssue?'held_inventory_review':'pending_fulfilment',createdAt:FieldValue.serverTimestamp()});}
    tx.set(db.collection('supplierFulfilments').doc(orderRef.id+'_'+order.supplierId),{orderId:orderRef.id,supplierId:order.supplierId,supplierUid,distributorUid:order.distributorUid,status:inventoryIssue?'inventory_review':'awaiting_acceptance',items:order.items,createdAt:FieldValue.serverTimestamp(),updatedAt:FieldValue.serverTimestamp()});
   });
+  await sendOrderEmails({orderId:orderRef.id,order,supplierEmail:supplierDoc.exists?supplierDoc.data().email:null}).catch(error=>console.error('Order email notification failed:',error));
   return send(res,200,{received:true});
  }catch(e){console.error('PayFast ITN error:',e);return send(res,500,{error:'Payment notification could not be processed.'});}
 }
