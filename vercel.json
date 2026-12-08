@@ -1,0 +1,1 @@
+{"$schema":"https://openapi.vercel.sh/vercel.json","cleanUrls":true,"trailingSlash":false,"proxy":{"entrypoint":"proxy.js","matcher":["/((?!api/|assets/|favicon.ico|robots.txt|sitemap.xml).*)"]},"headers":[{"source":"/assets/(.*)","headers":[{"key":"Cache-Control","value":"public, max-age=31536000, immutable"}]}]}
