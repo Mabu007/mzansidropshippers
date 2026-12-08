@@ -83,6 +83,37 @@ async function loadSupplierOrders(){
  }
 }
 
+
+function zar(value){
+ return new Intl.NumberFormat('en-ZA',{style:'currency',currency:'ZAR'}).format(Number(value||0));
+}
+async function loadDistributorOverview(){
+ const panel=document.querySelector('#distributor-overview');
+ if(!panel)return;
+ panel.hidden=false;
+ try{
+  const result=await apiFetch('/api/distributor/overview');
+  const summary=result.summary;
+  document.querySelector('#metric-orders').textContent=String(summary.totalOrders);
+  document.querySelector('#metric-sales').textContent=zar(summary.totalSales);
+  document.querySelector('#metric-pending').textContent=zar(summary.pendingFulfilmentCommission+summary.pendingReturnPeriodCommission);
+  document.querySelector('#metric-settled').textContent=zar(summary.settledCommission);
+  const list=document.querySelector('#distributor-order-list');list.replaceChildren();
+  if(!result.orders.length){const empty=document.createElement('p');empty.className='muted';empty.textContent='Your first customer order will appear here.';list.append(empty);return;}
+  result.orders.forEach(order=>{
+   const row=document.createElement('div');row.className='list-row';
+   const left=document.createElement('div');
+   const title=document.createElement('strong');title.textContent='Order '+order.id.slice(0,10).toUpperCase()+' · '+order.status.replaceAll('_',' ');
+   const details=document.createElement('p');details.textContent=order.storeSlug+' · '+order.itemCount+' item(s) · '+(order.createdAt?new Date(order.createdAt).toLocaleDateString('en-ZA'):'Date pending');
+   left.append(title,details);
+   const total=document.createElement('strong');total.textContent=zar(order.total);
+   row.append(left,total);list.append(row);
+  });
+ }catch(error){
+  panel.querySelector('#distributor-order-list').textContent=error.message||'Sales data is not available yet.';
+ }
+}
+
 async function load(user){
  try{
   const result=await apiFetch('/api/account/me');const profile=result.user;
@@ -90,6 +121,8 @@ async function load(user){
   document.querySelector('#welcome-name').textContent=profile.name?.split(' ')[0]||'there';
   document.querySelector('#role-label').textContent=profile.role;
   document.querySelector('#store-section').hidden=profile.role!=='distributor'&&profile.role!=='admin';
+  document.querySelector('#distributor-overview').hidden=profile.role!=='distributor';
+  if(profile.role==='distributor')await loadDistributorOverview();
   document.querySelector('#supplier-section').hidden=profile.role!=='supplier'&&profile.role!=='admin';
   document.querySelector('#admin-section').hidden=profile.role!=='admin';
   if(profile.role==='supplier'||profile.role==='admin')await loadSupplierOrders();

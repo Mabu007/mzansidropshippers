@@ -70,7 +70,7 @@ Configure RESEND_API_KEY and a sender address from a domain verified with Resend
 Implemented foundations include:
 - Public platform marketing site and Firebase email/password account flow.
 - Supplier application bootstrap and admin approval APIs.
-- Distributor store creation, product selection and store publishing.
+- Distributor store creation, product selection, store publishing and sales/commission overview.
 - Shared store shell with platform-subdomain and verified custom-domain resolution.
 - Cloudflare R2 signed image upload URLs.
 - Guest checkout form, PayFast order creation and server-side ITN verification path.
