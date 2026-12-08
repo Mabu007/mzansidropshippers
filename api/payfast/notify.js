@@ -15,10 +15,14 @@ export default async function handler(req,res){
   const found=await db.collection('orders').where('paymentId','==',String(data.m_payment_id)).limit(1).get();if(found.empty)return send(res,404,{error:'Order not found.'});const orderRef=found.docs[0].ref,order=found.docs[0].data();const amount=Number(data.amount_gross);if(!Number.isFinite(amount)||Math.abs(amount-Number(order.total))>0.01)return send(res,400,{error:'Payment amount does not match the order.'});
   const host=process.env.PAYFAST_SANDBOX==='false'?'https://www.payfast.co.za':'https://sandbox.payfast.co.za';const validateBody=new URLSearchParams(Object.entries(data).filter(([k])=>k!=='signature').map(([k,v])=>[k,String(v)]));const validation=await fetch(host+'/eng/query/validate',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:validateBody.toString()});if(!validation.ok||(await validation.text()).trim()!=='VALID')return send(res,400,{error:'PayFast server validation failed.'});
   const paymentSnap=await db.collection('payments').where('paymentId','==',String(data.m_payment_id)).limit(1).get();if(paymentSnap.empty)return send(res,404,{error:'Payment record not found.'});const paymentRef=paymentSnap.docs[0].ref;
+  if(paymentSnap.docs[0].data().status==='paid')return send(res,200,{received:true,duplicate:true});
   if(String(data.payment_status).toUpperCase()!=='COMPLETE'){await paymentRef.update({status:String(data.payment_status).toLowerCase(),providerPaymentId:String(data.pf_payment_id),updatedAt:FieldValue.serverTimestamp()});return send(res,200,{received:true});}
   const supplierDoc=await db.collection('suppliers').doc(order.supplierId).get();const supplierUid=supplierDoc.exists?supplierDoc.data().ownerUid:null;
+  let newlyPaid=false;
   await db.runTransaction(async tx=>{
+   newlyPaid=false;
    const p=await tx.get(paymentRef);const o=await tx.get(orderRef);if(!p.exists||!o.exists)throw new Error('Payment or order record is missing.');if(p.data().status==='paid')return;
+   newlyPaid=true;
    const productRefs=order.items.map(item=>db.collection('products').doc(item.productId));const productSnaps=[];for(const ref of productRefs)productSnaps.push(await tx.get(ref));
    let inventoryIssue=false;
    productSnaps.forEach((snap,i)=>{const quantity=order.items[i].quantity;if(!snap.exists||Number(snap.data().stock)<quantity){inventoryIssue=true;return;}tx.update(productRefs[i],{stock:FieldValue.increment(-quantity),updatedAt:FieldValue.serverTimestamp()});});
@@ -27,7 +31,7 @@ export default async function handler(req,res){
    for(const item of order.items){const id=orderRef.id+'_'+item.productId;tx.set(db.collection('commissionLedger').doc(id),{orderId:orderRef.id,storeId:order.storeId,distributorUid:order.distributorUid,supplierId:item.supplierId,productId:item.productId,quantity:item.quantity,amount:Math.round(item.distributorUnitEarning*item.quantity*100)/100,currency:'ZAR',status:inventoryIssue?'held_inventory_review':'pending_fulfilment',createdAt:FieldValue.serverTimestamp()});}
    tx.set(db.collection('supplierFulfilments').doc(orderRef.id+'_'+order.supplierId),{orderId:orderRef.id,supplierId:order.supplierId,supplierUid,distributorUid:order.distributorUid,status:inventoryIssue?'inventory_review':'awaiting_acceptance',items:order.items,createdAt:FieldValue.serverTimestamp(),updatedAt:FieldValue.serverTimestamp()});
   });
-  await sendOrderEmails({orderId:orderRef.id,order,supplierEmail:supplierDoc.exists?supplierDoc.data().email:null}).catch(error=>console.error('Order email notification failed:',error));
+  if(newlyPaid)await sendOrderEmails({orderId:orderRef.id,order,supplierEmail:supplierDoc.exists?supplierDoc.data().email:null}).catch(error=>console.error('Order email notification failed:',error));
   return send(res,200,{received:true});
  }catch(e){console.error('PayFast ITN error:',e);return send(res,500,{error:'Payment notification could not be processed.'});}
 }

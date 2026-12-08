@@ -2,7 +2,7 @@ import {domainToASCII} from 'node:url';
 import {isIP} from 'node:net';
 import {db,FieldValue} from '../_lib/firebase-admin.js';
 import {requireUser,requireRole} from '../_lib/auth.js';
-import {vercelRequest,projectPath,configPath} from '../_lib/vercel.js';
+import {vercelRequest,projectPath,configPath,addProjectDomainPath} from '../_lib/vercel.js';
 import {readJson,cleanText,send,methodNotAllowed} from '../_lib/http.js';
 function normaliseDomain(value){
  const raw=cleanText(value,253).toLowerCase().replace(/\.$/,'');
@@ -30,7 +30,7 @@ export default async function handler(req,res){
   if(domainSnap.exists&&domainSnap.data().storeId!==storeId)return send(res,409,{error:'This domain is already assigned to another store.'});
   let attached;
   try{
-   attached=await vercelRequest(projectPath(),{method:'POST',body:JSON.stringify({name:hostname})});
+   attached=await vercelRequest(addProjectDomainPath(),{method:'POST',body:JSON.stringify({name:hostname})});
   }catch(error){
    if(error.statusCode!==400)throw error;
    attached=await vercelRequest(projectPath(hostname),{method:'GET'});
@@ -46,7 +46,7 @@ export default async function handler(req,res){
    createdAt:domainSnap.exists?domainSnap.data().createdAt:FieldValue.serverTimestamp(),
    updatedAt:FieldValue.serverTimestamp()
   },{merge:true});
-  await storeRef.update({customDomain:verified?hostname:null,domainStatus:status,updatedAt:FieldValue.serverTimestamp()});
+  await storeRef.update({customDomain:hostname,domainStatus:status,updatedAt:FieldValue.serverTimestamp()});
   return send(res,200,{hostname,status,verified,verification,
    recommendedCNAME:config.recommendedCNAME||[],recommendedIPv4:config.recommendedIPv4||[],
    configuredBy:config.configuredBy||null,misconfigured:config.misconfigured??null,

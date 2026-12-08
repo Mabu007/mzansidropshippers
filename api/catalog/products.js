@@ -4,6 +4,7 @@ import {readJson,cleanText,numberValue,send,methodNotAllowed} from '../_lib/http
 export default async function handler(req,res){
  try{
   if(req.method==='GET'){
+   const user=await requireUser(req);requireRole(user,['distributor','admin']);
    const snap=await db.collection('products').where('status','==','approved').where('isActive','==',true).limit(100).get();
    return send(res,200,{products:snap.docs.map(doc=>{const p=doc.data();return{id:doc.id,name:p.name,category:p.category,description:p.description,images:p.images||[],supplierPrice:p.supplierPrice,suggestedRetailPrice:p.suggestedRetailPrice,minRetailPrice:p.minRetailPrice,stock:p.stock};})});
   }

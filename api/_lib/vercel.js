@@ -19,12 +19,15 @@ export async function vercelRequest(path,options={}){
  }
  return payload;
 }
+export function addProjectDomainPath(){
+ const project=encodeURIComponent(process.env.VERCEL_PROJECT_ID||'');
+ return '/v10/projects/'+project+'/domains';
+}
 export function projectPath(domain=''){
  const project=encodeURIComponent(process.env.VERCEL_PROJECT_ID||'');
  return '/v9/projects/'+project+'/domains'+(domain?'/'+encodeURIComponent(domain):'');
 }
 export function configPath(domain){
- const project=encodeURIComponent(process.env.VERCEL_PROJECT_ID||'');
- const params=new URLSearchParams({projectIdOrName:project});
+ const params=new URLSearchParams({projectIdOrName:process.env.VERCEL_PROJECT_ID||''});
  return '/v6/domains/'+encodeURIComponent(domain)+'/config?'+params.toString();
 }

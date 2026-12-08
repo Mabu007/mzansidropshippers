@@ -22,7 +22,7 @@ export default async function handler(req,res){
    configuredBy:config.configuredBy||null,recommendedCNAME:config.recommendedCNAME||[],
    recommendedIPv4:config.recommendedIPv4||[],updatedAt:FieldValue.serverTimestamp()
   });
-  await storeRef.update({customDomain:verified?hostname:null,domainStatus:status,updatedAt:FieldValue.serverTimestamp()});
+  await storeRef.update({customDomain:hostname,domainStatus:status,updatedAt:FieldValue.serverTimestamp()});
   return send(res,200,{hostname,status,verified,verification:latest.verification||verifiedResult.verification||[],
    recommendedCNAME:config.recommendedCNAME||[],recommendedIPv4:config.recommendedIPv4||[],
    configuredBy:config.configuredBy||null,misconfigured:config.misconfigured??null,
