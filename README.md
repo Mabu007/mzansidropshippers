@@ -36,7 +36,7 @@ Vercel serves the static HTML/CSS/JS and runs each /api endpoint as a managed No
 
 ### First administrator
 
-Register your own account through the website as a distributor. In Firestore Console, change only your own users/{yourFirebaseUid} document's role field to admin. Do not expose any public admin-registration option. Once that is done, the admin-only approval API endpoints become available; an admin review UI is still required.
+Register your own account through the website as a distributor. In Firestore Console, change only your own users/{yourFirebaseUid} document's role field to admin. Do not expose any public admin-registration option. Once that is done, the admin-only approval endpoints and admin review UI become available.
 
 ## Vercel
 
@@ -74,11 +74,12 @@ Implemented foundations include:
 - Shared store shell with platform-subdomain and verified custom-domain resolution.
 - Cloudflare R2 signed image upload URLs.
 - Guest checkout form, PayFast order creation and server-side ITN verification path.
-- Price/commission snapshots, stock decrement, supplier fulfilment creation and commission ledger entries.
+- Admin-approved fixed or percentage commissions, price snapshots, stock decrement, supplier fulfilment and commission ledger entries.
+- A Node.js syntax-check script and unit tests for commission calculations.
 - Resend order email notifications.
 
 Not yet complete or production-verified:
-- Admin and supplier fulfilment dashboards.
+- Admin approval workspace and supplier order fulfilment dashboard.
 - Full cart quantity editor, shipping rates, courier integrations and returns/refunds workflow.
 - Store branding editor and full theme controls.
 - Custom-domain workflow must be tested with the actual Vercel project token and registrar DNS.

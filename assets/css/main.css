@@ -30,3 +30,9 @@
 .fulfilment-actions select,.fulfilment-actions input{min-width:0;padding:10px;border:1px solid #dce2da;border-radius:6px;background:white;font-size:11px}
 .fulfilment-actions .button{grid-column:1/-1;justify-self:start}
 @media(max-width:650px){.fulfilment-actions{grid-template-columns:1fr}}
+
+.commission-controls{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
+.commission-controls select,.commission-controls input{min-width:0;padding:10px;border:1px solid #dce2da;border-radius:6px;font-size:11px;background:#fff}
+.commission-controls button{justify-self:start}
+.catalog-earnings{font-weight:800;color:#17644c}
+@media(max-width:650px){.commission-controls{grid-template-columns:1fr}}
