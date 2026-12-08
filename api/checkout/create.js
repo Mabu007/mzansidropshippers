@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { db, FieldValue } from '../_lib/firebase-admin.js';
 import { readJson, cleanText, send, methodNotAllowed } from '../_lib/http.js';
+import { calculateDistribution, roundMoney } from '../_lib/pricing.js';
 
 const orderFields = [
   'merchant_id', 'merchant_key', 'return_url', 'cancel_url', 'notify_url',
@@ -58,7 +59,7 @@ export default async function handler(req, res) {
         platformUnitGross:Math.round((selling-supplierPrice-earnings)*100)/100,lineTotal});
     }
     if(supplierIds.size!==1)return send(res,409,{error:'For the pilot, check out products from one supplier at a time.'});
-    total=Math.round(total*100)/100;
+    total=roundMoney(total);
     const orderRef=db.collection('orders').doc(),paymentRef=db.collection('payments').doc();
     const paymentId='MZ-'+orderRef.id.slice(0,18).toUpperCase();
     await orderRef.create({
